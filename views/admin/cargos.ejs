@@ -1,0 +1,58 @@
+<%- include('./partials/topo') %>
+
+<div class="cartao">
+  <h2><%= editar ? 'Editar cargo' : 'Novo cargo' %></h2>
+  <form method="post" action="<%= editar ? '/admin/cargos/' + editar.id : '/admin/cargos' %>" class="form-grade">
+    <div class="campo">
+      <label for="name">Nome do cargo</label>
+      <input id="name" name="name" type="text" required maxlength="80" value="<%= form.name || '' %>" placeholder="Presidente">
+    </div>
+    <div class="campo">
+      <label for="seats">Número de vagas</label>
+      <input id="seats" name="seats" type="number" required min="1" max="999" value="<%= form.seats || '' %>" placeholder="1">
+    </div>
+    <div class="acoes-form">
+      <button class="botao verde" type="submit"><%= editar ? 'Salvar alterações' : 'Cadastrar cargo' %></button>
+      <% if (editar) { %><a class="botao neutro" href="/admin/cargos">Cancelar edição</a><% } %>
+    </div>
+  </form>
+</div>
+
+<div class="cartao">
+  <div class="linha-titulo">
+    <h2>Cargos cadastrados</h2>
+    <span class="selo"><%= cargos.length %> no total</span>
+  </div>
+
+  <% if (!cargos.length) { %>
+    <p class="vazio">Nenhum cargo cadastrado.</p>
+  <% } else { %>
+    <div class="tabela-rolagem">
+      <table>
+        <thead>
+          <tr>
+            <th>Cargo</th>
+            <th class="num">Vagas</th>
+            <th class="num">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% cargos.forEach(function (c) { %>
+            <tr class="<%= editar && editar.id === c.id ? 'linha-edicao' : '' %>">
+              <td><strong><%= c.name %></strong></td>
+              <td class="num"><%= c.seats %></td>
+              <td class="acoes num">
+                <a class="botao neutro pequeno" href="/admin/cargos?editar=<%= c.id %>">Editar</a>
+                <form method="post" action="/admin/cargos/<%= c.id %>/excluir" style="display:inline" onsubmit="return confirm('Excluir o cargo <%= c.name.replace(/'/g, '') %>? Candidatos e resultados ligados a ele também serão excluídos.');">
+                  <button class="botao perigo pequeno" type="submit">Excluir</button>
+                </form>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+
+<%- include('./partials/fim') %>

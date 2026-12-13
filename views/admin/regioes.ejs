@@ -1,0 +1,59 @@
+<%- include('./partials/topo') %>
+
+<div class="cartao">
+  <h2><%= editar ? 'Editar região' : 'Nova região ou estado' %></h2>
+  <form method="post" action="<%= editar ? '/admin/regioes/' + editar.id : '/admin/regioes' %>" class="form-grade">
+    <div class="campo">
+      <label for="name">Nome da região ou estado</label>
+      <input id="name" name="name" type="text" required maxlength="80" value="<%= form.name || '' %>" placeholder="Brasil">
+    </div>
+    <div class="campo">
+      <label for="uf">Sigla (opcional)</label>
+      <input id="uf" name="uf" type="text" maxlength="2" value="<%= form.uf || '' %>" placeholder="BR">
+      <span class="dica">Duas letras, como SP ou RJ.</span>
+    </div>
+    <div class="acoes-form">
+      <button class="botao verde" type="submit"><%= editar ? 'Salvar alterações' : 'Cadastrar região' %></button>
+      <% if (editar) { %><a class="botao neutro" href="/admin/regioes">Cancelar edição</a><% } %>
+    </div>
+  </form>
+</div>
+
+<div class="cartao">
+  <div class="linha-titulo">
+    <h2>Regiões cadastradas</h2>
+    <span class="selo"><%= regioes.length %> no total</span>
+  </div>
+
+  <% if (!regioes.length) { %>
+    <p class="vazio">Nenhuma região cadastrada.</p>
+  <% } else { %>
+    <div class="tabela-rolagem">
+      <table>
+        <thead>
+          <tr>
+            <th>Região</th>
+            <th>Sigla</th>
+            <th class="num">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% regioes.forEach(function (r) { %>
+            <tr class="<%= editar && editar.id === r.id ? 'linha-edicao' : '' %>">
+              <td><strong><%= r.name %></strong></td>
+              <td><%= r.uf || '—' %></td>
+              <td class="acoes num">
+                <a class="botao neutro pequeno" href="/admin/regioes?editar=<%= r.id %>">Editar</a>
+                <form method="post" action="/admin/regioes/<%= r.id %>/excluir" style="display:inline" onsubmit="return confirm('Excluir a região <%= r.name.replace(/'/g, '') %>? Candidatos e resultados ligados a ela também serão excluídos.');">
+                  <button class="botao perigo pequeno" type="submit">Excluir</button>
+                </form>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+
+<%- include('./partials/fim') %>

@@ -1,0 +1,58 @@
+<%- include('./partials/topo') %>
+
+<div class="cartao">
+  <h2><%= editar ? 'Editar eleição' : 'Nova eleição' %></h2>
+  <form method="post" action="<%= editar ? '/admin/eleicoes/' + editar.id : '/admin/eleicoes' %>" class="form-grade">
+    <div class="campo">
+      <label for="name">Nome da eleição</label>
+      <input id="name" name="name" type="text" required maxlength="120" value="<%= form.name || '' %>" placeholder="Eleição Geral Ordinária">
+    </div>
+    <div class="campo">
+      <label for="year">Ano</label>
+      <input id="year" name="year" type="number" required min="1900" max="2200" value="<%= form.year || '' %>" placeholder="2026">
+    </div>
+    <div class="acoes-form">
+      <button class="botao verde" type="submit"><%= editar ? 'Salvar alterações' : 'Cadastrar eleição' %></button>
+      <% if (editar) { %><a class="botao neutro" href="/admin/eleicoes">Cancelar edição</a><% } %>
+    </div>
+  </form>
+</div>
+
+<div class="cartao">
+  <div class="linha-titulo">
+    <h2>Eleições cadastradas</h2>
+    <span class="selo"><%= eleicoes.length %> no total</span>
+  </div>
+
+  <% if (!eleicoes.length) { %>
+    <p class="vazio">Nenhuma eleição cadastrada.</p>
+  <% } else { %>
+    <div class="tabela-rolagem">
+      <table>
+        <thead>
+          <tr>
+            <th>Nome</th>
+            <th>Ano</th>
+            <th class="num">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% eleicoes.forEach(function (e) { %>
+            <tr class="<%= editar && editar.id === e.id ? 'linha-edicao' : '' %>">
+              <td><strong><%= e.name %></strong></td>
+              <td><%= e.year %></td>
+              <td class="acoes num">
+                <a class="botao neutro pequeno" href="/admin/eleicoes?editar=<%= e.id %>">Editar</a>
+                <form method="post" action="/admin/eleicoes/<%= e.id %>/excluir" style="display:inline" onsubmit="return confirm('Excluir a eleição <%= e.name.replace(/'/g, '') %>? Candidatos e resultados ligados a ela também serão excluídos.');">
+                  <button class="botao perigo pequeno" type="submit">Excluir</button>
+                </form>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+
+<%- include('./partials/fim') %>

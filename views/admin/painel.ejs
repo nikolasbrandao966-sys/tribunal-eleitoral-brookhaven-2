@@ -1,0 +1,77 @@
+<%- include('./partials/topo') %>
+
+<div class="grade-cartoes">
+  <div class="indicador">
+    <div class="rotulo">Eleições</div>
+    <div class="valor"><%= resumo.eleicoes %></div>
+  </div>
+  <div class="indicador">
+    <div class="rotulo">Cargos</div>
+    <div class="valor"><%= resumo.cargos %></div>
+  </div>
+  <div class="indicador">
+    <div class="rotulo">Regiões</div>
+    <div class="valor"><%= resumo.regioes %></div>
+  </div>
+  <div class="indicador">
+    <div class="rotulo">Candidatos</div>
+    <div class="valor"><%= resumo.candidatos %></div>
+  </div>
+  <div class="indicador">
+    <div class="rotulo">Votos nominais lançados</div>
+    <div class="valor"><%= fmt(resumo.votos) %></div>
+  </div>
+</div>
+
+<div class="cartao">
+  <div class="linha-titulo">
+    <h2>Últimos dados de apuração</h2>
+    <a class="botao verde pequeno" href="/admin/votacao">Ir para apuração</a>
+  </div>
+
+  <% if (!resultados.length) { %>
+    <p class="vazio">Nenhum dado de apuração cadastrado. Comece pela tela de Votação / Apuração.</p>
+  <% } else { %>
+    <div class="tabela-rolagem">
+      <table>
+        <thead>
+          <tr>
+            <th>Eleição</th>
+            <th>Cargo</th>
+            <th>Região</th>
+            <th>Turno</th>
+            <th class="num">Seções</th>
+            <th class="num">Nominais</th>
+            <th>Atualizado em</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% resultados.forEach(function (r) { %>
+            <tr>
+              <td><%= r.election_name %> <%= r.election_year %></td>
+              <td><%= r.position_name %></td>
+              <td><%= r.region_name %></td>
+              <td><%= r.turn %>º</td>
+              <td class="num"><%= fmt(r.sections_counted) %> / <%= fmt(r.sections_total) %></td>
+              <td class="num"><%= fmt(r.nominal_votes) %></td>
+              <td><%= dataHora(r.updated_at) %></td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+
+<div class="cartao">
+  <h2>Atalhos</h2>
+  <div class="acoes-form">
+    <a class="botao" href="/admin/candidatos">Cadastrar candidato</a>
+    <a class="botao" href="/admin/eleicoes">Gerenciar eleições</a>
+    <a class="botao neutro" href="/admin/cargos">Cargos</a>
+    <a class="botao neutro" href="/admin/regioes">Regiões e estados</a>
+    <a class="botao neutro" href="/" target="_blank" rel="noopener">Ver site público</a>
+  </div>
+</div>
+
+<%- include('./partials/fim') %>

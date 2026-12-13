@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= titulo %> — Administração do Tribunal Eleitoral</title>
+  <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+  <div class="painel">
+    <nav class="menu-lateral" aria-label="Menu da administração">
+      <div class="marca">
+        <img src="/logo.svg" alt="Tribunal Eleitoral de Brookhaven 2">
+        <span>Painel administrativo</span>
+      </div>
+      <a href="/admin" class="<%= ativo === 'painel' ? 'ativo' : '' %>">Painel</a>
+      <a href="/admin/eleicoes" class="<%= ativo === 'eleicoes' ? 'ativo' : '' %>">Eleições</a>
+      <a href="/admin/cargos" class="<%= ativo === 'cargos' ? 'ativo' : '' %>">Cargos</a>
+      <a href="/admin/regioes" class="<%= ativo === 'regioes' ? 'ativo' : '' %>">Regiões</a>
+      <a href="/admin/candidatos" class="<%= ativo === 'candidatos' ? 'ativo' : '' %>">Candidatos</a>
+      <a href="/admin/votacao" class="<%= ativo === 'votacao' ? 'ativo' : '' %>">Votação / Apuração</a>
+      <a href="/" target="_blank" rel="noopener">Ver site público</a>
+      <form action="/admin/logout" method="post" class="sair">
+        <button class="botao neutro pequeno bloco" type="submit">Sair</button>
+      </form>
+    </nav>
+
+    <main class="conteudo-admin">
+      <header class="cabecalho-admin">
+        <div>
+          <h1><%= titulo %></h1>
+          <p class="texto-apoio">Tribunal Eleitoral de Brookhaven 2</p>
+        </div>
+      </header>
+
+      <% if (senhaPadraoEmUso) { %>
+        <div class="alerta aviso">
+          Você está usando a senha padrão do administrador. Defina a variável de ambiente
+          <strong>ADMIN_PASSWORD</strong> e reinicie o servidor antes de publicar o site.
+        </div>
+      <% } %>
+
+      <% if (ok) { %>
+        <div class="alerta sucesso"><%= ok %></div>
+      <% } %>
+
+      <% if (erro) { %>
+        <div class="alerta erro">
+          <% if (Array.isArray(erro)) { %>
+            <strong>Corrija os itens abaixo:</strong>
+            <ul>
+              <% erro.forEach(function (item) { %><li><%= item %></li><% }); %>
+            </ul>
+          <% } else { %>
+            <%= erro %>
+          <% } %>
+        </div>
+      <% } %>
