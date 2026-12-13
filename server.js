@@ -491,3 +491,455 @@ app.post(
     res.redirect('/admin/cargos?ok=Cargo excluído junto com seus candidatos e resultados.');
   })
 );
+
+// ---------- Regiões ----------
+
+async function renderizarRegioes(
+  req,
+  res,
+  { form = {}, editar = null, erro = null, status = 200 } = {}
+) {
+  res.status(status).render('admin/regioes', {
+    ...dadosAdmin(req, 'Regiões e estados', 'regioes'),
+    regioes: await q.regioes(),
+    form,
+    editar,
+    erro
+  });
+}
+
+app.get(
+  '/admin/regioes',
+  proteger,
+  A(async (req, res) => {
+    const regiao = Number(req.query.editar) ? await q.regiao(Number(req.query.editar)) : null;
+    await renderizarRegioes(req, res, { editar: regiao, form: regiao || {} });
+  })
+);
+
+app.post(
+  '/admin/regioes',
+  proteger,
+  A(async (req, res) => {
+    const nome = texto(req.body.name);
+    const uf = texto(req.body.uf).toUpperCase();
+    const erros = [];
+
+    if (nome.length < 2) erros.push('Informe o nome da região ou estado.');
+    if (uf && !/^[A-Z]{2}$/.test(uf)) erros.push('A sigla deve ter 2 letras (ex.: SP).');
+    if (!erros.length && (await q.regiaoPorNome(nome))) erros.push('Já existe uma região com este nome.');
+
+    if (erros.length) {
+      return renderizarRegioes(req, res, { form: req.body, erro: erros, status: 400 });
+    }
+
+    await q.dbRun('INSERT INTO regions (name, uf) VALUES (?, ?)', [nome, uf || null]);
+    res.redirect('/admin/regioes?ok=Região cadastrada com sucesso.');
+  })
+);
+
+app.post(
+  '/admin/regioes/:id',
+  proteger,
+  A(async (req, res) => {
+    const id = Number(req.params.id);
+    const regiao = await q.regiao(id);
+    if (!regiao) return res.redirect('/admin/regioes?erro=Região não encontrada.');
+
+    const nome = texto(req.body.name);
+    const uf = texto(req.body.uf).toUpperCase();
+    const erros = [];
+
+    if (nome.length < 2) erros.push('Informe o nome da região ou estado.');
+    if (uf && !/^[A-Z]{2}$/.test(uf)) erros.push('A sigla deve ter 2 letras (ex.: SP).');
+    const existente = await q.regiaoPorNome(nome);
+    if (!erros.length && existente && existente.id !== id) {
+      erros.push('Já existe outra região com este nome.');
+    }
+
+    if (erros.length) {
+      return renderizarRegioes(req, res, {
+        form: req.body,
+        editar: { ...regiao, ...req.body },
+        erro: erros,
+        status: 400
+      });
+    }
+
+    await q.dbRun('UPDATE regions SET name = ?, uf = ? WHERE id = ?', [nome, uf || null, id]);
+    res.redirect('/admin/regioes?ok=Região atualizada.');
+  })
+);
+
+app.post(
+  '/admin/regioes/:id/excluir',
+  proteger,
+  A(async (req, res) => {
+    await q.dbRun('DELETE FROM regions WHERE id = ?', [Number(req.params.id)]);
+    res.redirect('/admin/regioes?ok=Região excluída junto com seus candidatos e resultados.');
+  })
+);
+
+// ---------- Candidatos ----------
+
+async function renderizarCandidatos(
+  req,
+  res,
+  { form = {}, editar = null, erro = null, status = 200 } = {}
+) {
+  // Consultas em série: menos conexões abertas no banco (importante na Vercel).
+  const candidatos = await q.candidatosComVotos();
+  const eleicoes = await q.eleicoes();
+  const cargos = await q.cargos();
+  const regioes = await q.regioes();
+
+  res.status(status).render('admin/candidatos', {
+    ...dadosAdmin(req, 'Candidatos', 'candidatos'),
+    candidatos,
+    eleicoes,
+    cargos,
+    regioes,
+    form,
+    editar,
+    erro
+  });
+}
+
+app.get(
+  '/admin/candidatos',
+  proteger,
+  A(async (req, res) => {
+    const id = Number(req.query.editar);
+    const candidato = id ? await q.candidato(id) : null;
+    const form = candidato
+      ? {
+          ...candidato,
+          photo_url: candidato.photo || '',
+          party_acronym: candidato.party_acronym
+        }
+      : {};
+    await renderizarCandidatos(req, res, { editar: candidato, form });
+  })
+);
+
+async function lerFormularioCandidato(req) {
+  const erros = [];
+  const eleicaoId = inteiro(req.body.election_id, { min: 1 });
+  const cargoId = inteiro(req.body.position_id, { min: 1 });
+  const regiaoId = inteiro(req.body.region_id, { min: 1 });
+
+  if (!eleicaoId || !(await q.eleicao(eleicaoId))) erros.push('Selecione uma eleição válida.');
+  if (!cargoId || !(await q.cargo(cargoId))) erros.push('Selecione um cargo válido.');
+  if (!regiaoId || !(await q.regiao(regiaoId))) erros.push('Selecione uma região válida.');
+
+  const nome = texto(req.body.name);
+  if (nome.length < 2) erros.push('Informe o nome do candidato (mínimo 2 caracteres).');
+
+  const numero = inteiro(req.body.number, { min: 1, max: 9999 });
+  if (numero === null) erros.push('Informe o número do candidato (1 a 9999).');
+
+  const partido = texto(req.body.party);
+  if (partido.length < 2) erros.push('Informe o nome do partido.');
+
+  const sigla = texto(req.body.party_acronym).toUpperCase();
+  if (!/^[A-Z0-9]{2,10}$/.test(sigla)) {
+    erros.push('Informe a sigla do partido com 2 a 10 letras ou números (ex.: PL).');
+  }
+
+  const turno = Number(req.body.turn);
+  if (turno !== 1 && turno !== 2) erros.push('Selecione o turno do candidato (1º ou 2º).');
+
+  const fotoTexto = normalizarFoto(req.body.photo_url);
+  if (
+    fotoTexto &&
+    !/^https?:\/\//i.test(fotoTexto) &&
+    !fotoTexto.startsWith('/uploads/') &&
+    !/\.(jpg|jpeg|png|webp|gif)$/i.test(fotoTexto)
+  ) {
+    erros.push('A foto deve ser um endereço iniciado por http(s):// ou um arquivo enviado.');
+  }
+
+  return {
+    erros,
+    dados: {
+      election_id: eleicaoId,
+      position_id: cargoId,
+      region_id: regiaoId,
+      name: nome,
+      number: numero,
+      party: partido,
+      party_acronym: sigla,
+      turn: turno,
+      second_turn: req.body.second_turn === 'on' ? 1 : 0,
+      active: req.body.active === 'on' ? 1 : 0,
+      photo: fotoDoArquivo(req.file) || fotoTexto
+    }
+  };
+}
+
+app.post(
+  '/admin/candidatos',
+  proteger,
+  upload.single('foto'),
+  A(async (req, res) => {
+    const { erros, dados } = await lerFormularioCandidato(req);
+
+    if (erros.length) {
+      descartarArquivo(req.file);
+      return renderizarCandidatos(req, res, {
+        form: { ...req.body },
+        erro: erros,
+        status: 400
+      });
+    }
+
+    await q.dbRun(
+      `INSERT INTO candidates
+         (election_id, position_id, region_id, name, number, party, party_acronym, photo, turn, second_turn, active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        dados.election_id,
+        dados.position_id,
+        dados.region_id,
+        dados.name,
+        dados.number,
+        dados.party,
+        dados.party_acronym,
+        dados.photo,
+        dados.turn,
+        dados.second_turn,
+        dados.active
+      ]
+    );
+
+    res.redirect('/admin/candidatos?ok=Candidato cadastrado com sucesso.');
+  })
+);
+
+app.post(
+  '/admin/candidatos/:id',
+  proteger,
+  upload.single('foto'),
+  A(async (req, res) => {
+    const id = Number(req.params.id);
+    const candidato = await q.candidato(id);
+    if (!candidato) return res.redirect('/admin/candidatos?erro=Candidato não encontrado.');
+
+    const { erros, dados } = await lerFormularioCandidato(req);
+
+    if (erros.length) {
+      descartarArquivo(req.file);
+      return renderizarCandidatos(req, res, {
+        form: { ...req.body, photo_url: req.body.photo_url || candidato.photo || '' },
+        editar: { ...candidato, ...req.body },
+        erro: erros,
+        status: 400
+      });
+    }
+
+    await q.dbRun(
+      `UPDATE candidates SET
+         election_id = ?, position_id = ?, region_id = ?, name = ?, number = ?, party = ?,
+         party_acronym = ?, photo = ?, turn = ?, second_turn = ?, active = ?
+       WHERE id = ?`,
+      [
+        dados.election_id,
+        dados.position_id,
+        dados.region_id,
+        dados.name,
+        dados.number,
+        dados.party,
+        dados.party_acronym,
+        dados.photo,
+        dados.turn,
+        dados.second_turn,
+        dados.active,
+        id
+      ]
+    );
+
+    if (dados.photo && candidato.photo && dados.photo !== candidato.photo) {
+      removerFotoAntiga(candidato.photo);
+    }
+
+    res.redirect('/admin/candidatos?ok=Candidato atualizado.');
+  })
+);
+
+app.post(
+  '/admin/candidatos/:id/excluir',
+  proteger,
+  A(async (req, res) => {
+    const id = Number(req.params.id);
+    const candidato = await q.candidato(id);
+    await q.dbRun('DELETE FROM candidates WHERE id = ?', [id]);
+    if (candidato) removerFotoAntiga(candidato.photo);
+    res.redirect('/admin/candidatos?ok=Candidato excluído.');
+  })
+);
+
+// ---------- Votação / Apuração ----------
+
+app.get(
+  '/admin/votacao',
+  proteger,
+  A(async (req, res) => {
+    const disputa = await resolverDisputa(req.query);
+    if (!disputa) {
+      return res
+        .status(200)
+        .send('Cadastre uma eleição, um cargo e uma região antes de lançar votos.');
+    }
+
+    const resultado = await montarResultado(disputa);
+
+    res.render('admin/votacao', {
+      ...dadosAdmin(req, 'Votação / Apuração', 'votacao'),
+      ...disputa,
+      ...resultado,
+      filtros: {
+        eleicao: disputa.eleicao.id,
+        cargo: disputa.cargo.id,
+        regiao: disputa.regiao.id,
+        turno: disputa.turno
+      }
+    });
+  })
+);
+
+app.post(
+  '/admin/votacao/candidato/:id',
+  proteger,
+  A(async (req, res) => {
+    const id = Number(req.params.id);
+    const candidato = await q.candidato(id);
+    if (!candidato) return res.redirect('/admin/votacao?erro=Candidato não encontrado.');
+
+    const volta = `/admin/votacao?eleicao=${candidato.election_id}&cargo=${candidato.position_id}&regiao=${candidato.region_id}&turno=${candidato.turn}`;
+    const acao = texto(req.body.acao);
+    const atual = await q.votosCandidato(id);
+
+    if (acao === 'somar') {
+      const quantidade = inteiro(req.body.somar, { min: 1 });
+      if (quantidade === null) {
+        return res.redirect(`${volta}&erro=Informe uma quantidade de votos válida para somar.`);
+      }
+      await q.gravarVotos(id, atual + quantidade);
+      return res.redirect(
+        `${volta}&ok=${encodeURIComponent(`Somados ${formatarNumero(quantidade)} votos a ${candidato.name}.`)}`
+      );
+    }
+
+    const votos = inteiro(req.body.votos, { min: 0 });
+    if (votos === null) {
+      return res.redirect(
+        `${volta}&erro=Informe o total de votos do candidato (número inteiro, zero ou mais).`
+      );
+    }
+
+    await q.gravarVotos(id, votos);
+    res.redirect(`${volta}&ok=Votos atualizados.`);
+  })
+);
+
+app.post(
+  '/admin/votacao/totais',
+  proteger,
+  A(async (req, res) => {
+    const eleicaoId = inteiro(req.body.election_id, { min: 1 });
+    const cargoId = inteiro(req.body.position_id, { min: 1 });
+    const regiaoId = inteiro(req.body.region_id, { min: 1 });
+    const turno = Number(req.body.turn);
+    const volta = `/admin/votacao?eleicao=${eleicaoId || ''}&cargo=${cargoId || ''}&regiao=${regiaoId || ''}&turno=${turno === 1 ? 1 : 2}`;
+
+    if (
+      !eleicaoId ||
+      !(await q.eleicao(eleicaoId)) ||
+      !cargoId ||
+      !(await q.cargo(cargoId)) ||
+      !regiaoId ||
+      !(await q.regiao(regiaoId))
+    ) {
+      return res.redirect('/admin/votacao?erro=Seleção de eleição, cargo ou região inválida.');
+    }
+    if (turno !== 1 && turno !== 2) return res.redirect(`${volta}&erro=Turno inválido.`);
+
+    const secoesTotal = inteiro(req.body.sections_total, { min: 0 });
+    const secoesTotalizadas = inteiro(req.body.sections_counted, { min: 0 });
+    const nominais = inteiro(req.body.nominal_votes, { min: 0 });
+    const brancos = inteiro(req.body.blank_votes, { min: 0 });
+    const nulos = inteiro(req.body.null_votes, { min: 0 });
+    const abstencoes = inteiro(req.body.abstentions, { min: 0 });
+
+    const erros = [];
+    if (secoesTotal === null) erros.push('Informe o total de seções.');
+    if (secoesTotalizadas === null) erros.push('Informe quantas seções foram totalizadas.');
+    if (nominais === null) erros.push('Informe o total de votos nominais (válidos).');
+    if (brancos === null) erros.push('Informe o total de votos brancos.');
+    if (nulos === null) erros.push('Informe o total de votos nulos.');
+    if (abstencoes === null) erros.push('Informe o total de abstenções.');
+    if (secoesTotal !== null && secoesTotalizadas !== null && secoesTotalizadas > secoesTotal) {
+      erros.push('As seções totalizadas não podem ser maiores que o total de seções.');
+    }
+
+    if (erros.length) {
+      return res.redirect(`${volta}&erro=${encodeURIComponent(erros.join(' '))}`);
+    }
+
+    await q.gravarResultado({
+      election_id: eleicaoId,
+      position_id: cargoId,
+      region_id: regiaoId,
+      turn: turno,
+      sections_total: secoesTotal,
+      sections_counted: secoesTotalizadas,
+      nominal_votes: nominais,
+      blank_votes: brancos,
+      null_votes: nulos,
+      abstentions: abstencoes,
+      updated_at: new Date().toISOString()
+    });
+
+    res.redirect(`${volta}&ok=Dados gerais da votação atualizados.`);
+  })
+);
+
+// ---------- Erros ----------
+
+app.use((req, res) => {
+  res.status(404).render('erro', {
+    titulo: 'Página não encontrada',
+    mensagem: 'O endereço acessado não existe.'
+  });
+});
+
+app.use((erro, req, res, next) => {
+  if (res.headersSent) return next(erro);
+
+  let mensagem = 'Ocorreu um erro inesperado. Tente novamente.';
+  if (erro instanceof multer.MulterError) {
+    mensagem =
+      erro.code === 'LIMIT_FILE_SIZE'
+        ? `A imagem é muito grande. Envie um arquivo de até ${limiteImagemTexto}.`
+        : 'Não foi possível enviar a imagem. Tente novamente.';
+  } else if (erro?.message?.includes('imagem')) {
+    mensagem = erro.message;
+  }
+
+  console.error(erro);
+  res.status(400).render('erro', { titulo: 'Não foi possível concluir', mensagem });
+});
+
+// Na Vercel o app é exportado como função. Fora dela, sobe um servidor normal.
+if (!process.env.VERCEL) {
+  app.listen(PORTA, '0.0.0.0', () => {
+    console.log(`Tribunal Eleitoral de Brookhaven 2 rodando em http://localhost:${PORTA}`);
+    console.log(`Administração: http://localhost:${PORTA}/admin`);
+    console.log(`Banco: ${guardarFotoNoBanco ? 'Postgres' : 'SQLite local'}`);
+    if (senhaPadraoEmUso) {
+      console.log('AVISO: usando a senha padrão do admin. Defina ADMIN_PASSWORD para trocar.');
+    }
+  });
+}
+
+export default app;
