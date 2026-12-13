@@ -1,0 +1,166 @@
+<%- include('./partials/topo') %>
+
+<%
+  const marcadoAtivo = form.active === 'on' || Number(form.active) === 1
+    ? true
+    : (form.active === '0' || form.active === 0 || form.active === 'off' ? false : !editar);
+  const marcadoSegundo = form.second_turn === 'on' || Number(form.second_turn) === 1;
+  const turnoAtual = Number(form.turn) === 2 ? 2 : 1;
+%>
+
+<div class="cartao">
+  <h2><%= editar ? 'Editar candidato' : 'Novo candidato' %></h2>
+  <form method="post" enctype="multipart/form-data"
+        action="<%= editar ? '/admin/candidatos/' + editar.id : '/admin/candidatos' %>">
+
+    <div class="form-grade">
+      <div class="campo">
+        <label for="election_id">Eleição</label>
+        <select id="election_id" name="election_id" required>
+          <option value="">Selecione</option>
+          <% eleicoes.forEach(function (e) { %>
+            <option value="<%= e.id %>" <%= String(form.election_id) === String(e.id) ? 'selected' : '' %>><%= e.name %> <%= e.year %></option>
+          <% }); %>
+        </select>
+      </div>
+
+      <div class="campo">
+        <label for="position_id">Cargo</label>
+        <select id="position_id" name="position_id" required>
+          <option value="">Selecione</option>
+          <% cargos.forEach(function (c) { %>
+            <option value="<%= c.id %>" <%= String(form.position_id) === String(c.id) ? 'selected' : '' %>><%= c.name %></option>
+          <% }); %>
+        </select>
+      </div>
+
+      <div class="campo">
+        <label for="region_id">Região</label>
+        <select id="region_id" name="region_id" required>
+          <option value="">Selecione</option>
+          <% regioes.forEach(function (r) { %>
+            <option value="<%= r.id %>" <%= String(form.region_id) === String(r.id) ? 'selected' : '' %>><%= r.name %><%= r.uf ? ' (' + r.uf + ')' : '' %></option>
+          <% }); %>
+        </select>
+      </div>
+
+      <div class="campo">
+        <label for="turn">Turno</label>
+        <select id="turn" name="turn" required>
+          <option value="1" <%= turnoAtual === 1 ? 'selected' : '' %>>1º turno</option>
+          <option value="2" <%= turnoAtual === 2 ? 'selected' : '' %>>2º turno</option>
+        </select>
+      </div>
+
+      <div class="campo">
+        <label for="number">Número</label>
+        <input id="number" name="number" type="number" required min="1" max="9999" value="<%= form.number || '' %>" placeholder="22">
+      </div>
+
+      <div class="campo" style="grid-column: span 2;">
+        <label for="name">Nome do candidato</label>
+        <input id="name" name="name" type="text" required maxlength="120" value="<%= form.name || '' %>" placeholder="Nome que aparece no resultado">
+      </div>
+
+      <div class="campo">
+        <label for="party">Partido</label>
+        <input id="party" name="party" type="text" required maxlength="80" value="<%= form.party || '' %>" placeholder="Partido Liberal">
+      </div>
+
+      <div class="campo">
+        <label for="party_acronym">Sigla do partido</label>
+        <input id="party_acronym" name="party_acronym" type="text" required maxlength="10" value="<%= form.party_acronym || '' %>" placeholder="PL">
+      </div>
+
+      <div class="campo">
+        <label for="photo_url">Foto por URL (opcional)</label>
+        <input id="photo_url" name="photo_url" type="text" value="<%= form.photo_url || '' %>" placeholder="https://... ou /uploads/arquivo.jpg">
+      </div>
+
+      <div class="campo">
+        <label for="foto">Ou envie uma foto</label>
+        <input id="foto" name="foto" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+        <span class="dica">JPG, PNG, WEBP ou GIF, até 4 MB. Sem foto, usamos a imagem padrão.</span>
+      </div>
+
+      <div class="campo-check campo">
+        <input id="second_turn" name="second_turn" type="checkbox" <%= marcadoSegundo ? 'checked' : '' %>>
+        <label for="second_turn">Mostrar selo “2º Turno”</label>
+      </div>
+
+      <div class="campo-check campo">
+        <input id="active" name="active" type="checkbox" <%= marcadoAtivo ? 'checked' : '' %>>
+        <label for="active">Candidato ativo no site</label>
+      </div>
+    </div>
+
+    <% if (editar && editar.photo) { %>
+      <p style="display: flex; align-items: center; gap: 10px; margin: 14px 0 0; font-size: 12.5px; color: #7A7A7A;">
+        <img class="foto-mini" src="<%= editar.photo %>" alt="Foto atual de <%= editar.name %>">
+        Foto atual. Envie outra imagem ou informe outra URL para substituir.
+      </p>
+    <% } %>
+
+    <div class="acoes-form" style="margin-top: 16px;">
+      <button class="botao verde" type="submit"><%= editar ? 'Salvar alterações' : 'Cadastrar candidato' %></button>
+      <% if (editar) { %><a class="botao neutro" href="/admin/candidatos">Cancelar edição</a><% } %>
+    </div>
+  </form>
+</div>
+
+<div class="cartao">
+  <div class="linha-titulo">
+    <h2>Candidatos cadastrados</h2>
+    <span class="selo"><%= candidatos.length %> no total</span>
+  </div>
+
+  <% if (!candidatos.length) { %>
+    <p class="vazio">Nenhum candidato cadastrado.</p>
+  <% } else { %>
+    <div class="tabela-rolagem">
+      <table>
+        <thead>
+          <tr>
+            <th>Foto</th>
+            <th>Candidato</th>
+            <th>Partido</th>
+            <th>Cargo</th>
+            <th>Região</th>
+            <th>Turno</th>
+            <th class="num">Votos</th>
+            <th>Status</th>
+            <th class="num">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% candidatos.forEach(function (c) { %>
+            <tr class="<%= editar && editar.id === c.id ? 'linha-edicao' : '' %>">
+              <td><img class="foto-mini" src="<%= c.photo || '/img/sem-foto.svg' %>" alt="" onerror="this.src='/img/sem-foto.svg'"></td>
+              <td>
+                <strong><%= c.name %></strong><br>
+                <span style="color: #8A8A8A; font-size: 12px;"><%= c.election_name %> <%= c.election_year %> · nº <%= c.number %></span>
+              </td>
+              <td><%= c.party_acronym %></td>
+              <td><%= c.position_name %></td>
+              <td><%= c.region_name %></td>
+              <td><%= c.turn %>º</td>
+              <td class="num"><%= fmt(c.votes) %></td>
+              <td>
+                <span class="selo <%= c.active ? 'ativo' : 'inativo' %>"><%= c.active ? 'Ativo' : 'Inativo' %></span>
+                <% if (c.second_turn) { %><br><span class="selo amarelo" style="margin-top: 4px;">2º Turno</span><% } %>
+              </td>
+              <td class="acoes num">
+                <a class="botao neutro pequeno" href="/admin/candidatos?editar=<%= c.id %>">Editar</a>
+                <form method="post" action="/admin/candidatos/<%= c.id %>/excluir" style="display:inline" onsubmit="return confirm('Excluir o candidato <%= c.name.replace(/'/g, '') %>? Os votos dele também serão excluídos.');">
+                  <button class="botao perigo pequeno" type="submit">Excluir</button>
+                </form>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+
+<%- include('./partials/fim') %>

@@ -1,0 +1,191 @@
+<%- include('./partials/topo') %>
+
+<div class="cartao">
+  <h2>Escolha a disputa</h2>
+  <form method="get" action="/admin/votacao" class="filtros-apuracao">
+    <div class="campo">
+      <label for="eleicao">Eleição</label>
+      <select id="eleicao" name="eleicao">
+        <% eleicoes.forEach(function (e) { %>
+          <option value="<%= e.id %>" <%= e.id === eleicao.id ? 'selected' : '' %>><%= e.name %> <%= e.year %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div class="campo">
+      <label for="cargo">Cargo</label>
+      <select id="cargo" name="cargo">
+        <% cargos.forEach(function (c) { %>
+          <option value="<%= c.id %>" <%= c.id === cargo.id ? 'selected' : '' %>><%= c.name %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div class="campo">
+      <label for="regiao">Região</label>
+      <select id="regiao" name="regiao">
+        <% regioes.forEach(function (r) { %>
+          <option value="<%= r.id %>" <%= r.id === regiao.id ? 'selected' : '' %>><%= r.name %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div class="campo">
+      <label for="turno">Turno</label>
+      <select id="turno" name="turno">
+        <option value="1" <%= turno === 1 ? 'selected' : '' %>>1º turno</option>
+        <option value="2" <%= turno === 2 ? 'selected' : '' %>>2º turno</option>
+      </select>
+    </div>
+    <div class="acoes-form">
+      <button class="botao verde" type="submit">Aplicar filtros</button>
+      <a class="botao neutro" href="/" target="_blank" rel="noopener">Ver no site</a>
+    </div>
+  </form>
+
+  <div class="destaque-total">
+    <span>Total de votos: <strong id="total-votos"><%= fmt(totalVotos) %></strong></span>
+    <span>Votos válidos (nominais): <strong id="total-validos"><%= fmt(votosValidos) %></strong></span>
+    <span>Soma dos candidatos: <strong id="total-candidatos"><%= fmt(somaCandidatos) %></strong></span>
+    <span>Seções: <strong><%= fmt(totais.sections_counted) %> / <%= fmt(totais.sections_total) %></strong></span>
+  </div>
+
+  <% if (!candidatos.length) { %>
+    <p class="vazio">
+      Nenhum candidato ativo nesta disputa.
+      <a href="/admin/candidatos">Cadastre um candidato</a> para lançar votos.
+    </p>
+  <% } else { %>
+    <div class="tabela-rolagem">
+      <table class="tabela-apuracao">
+        <thead>
+          <tr>
+            <th>Foto</th>
+            <th>Candidato</th>
+            <th class="num">Votos atuais</th>
+            <th class="num">Percentual</th>
+            <th>Definir total</th>
+            <th>Somar rápido</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% candidatos.forEach(function (c) { %>
+            <tr>
+              <td><img class="foto-mini" src="<%= c.photo || '/img/sem-foto.svg' %>" alt="" onerror="this.src='/img/sem-foto.svg'"></td>
+              <td>
+                <strong><%= c.name %></strong><br>
+                <span style="color: #8A8A8A; font-size: 12px;"><%= c.party_acronym %> - <%= c.number %></span>
+              </td>
+              <td class="num"><%= fmt(c.votes) %></td>
+              <td class="num pct" data-pct data-votos="<%= c.votes %>"><%= pctTexto(c.votes, votosValidos) %></td>
+              <td>
+                <form method="post" action="/admin/votacao/candidato/<%= c.id %>" class="somar">
+                  <input type="hidden" name="acao" value="definir">
+                  <input type="number" name="votos" min="0" step="1" value="<%= c.votes %>" aria-label="Total de votos de <%= c.name %>">
+                  <button class="botao verde pequeno" type="submit">Salvar</button>
+                </form>
+              </td>
+              <td>
+                <form method="post" action="/admin/votacao/candidato/<%= c.id %>" class="somar">
+                  <input type="hidden" name="acao" value="somar">
+                  <input type="number" name="somar" min="1" step="1" placeholder="+ votos" aria-label="Somar votos para <%= c.name %>">
+                  <button class="botao pequeno" type="submit">Somar</button>
+                </form>
+              </td>
+            </tr>
+          <% }); %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+
+<div class="cartao">
+  <h2>Dados gerais da votação</h2>
+  <p style="margin: -6px 0 16px; font-size: 12.5px; color: #8A8A8A;">
+    Vale para <%= eleicao.name %> <%= eleicao.year %> · <%= cargo.name %> · <%= regiao.name %> · <%= turno %>º turno.
+  </p>
+
+  <form method="post" action="/admin/votacao/totais" class="form-grade">
+    <input type="hidden" name="election_id" value="<%= eleicao.id %>">
+    <input type="hidden" name="position_id" value="<%= cargo.id %>">
+    <input type="hidden" name="region_id" value="<%= regiao.id %>">
+    <input type="hidden" name="turn" value="<%= turno %>">
+
+    <div class="campo">
+      <label for="sections_total">Total de seções</label>
+      <input id="sections_total" name="sections_total" type="number" min="0" step="1" required value="<%= totais.sections_total %>">
+    </div>
+    <div class="campo">
+      <label for="sections_counted">Seções totalizadas</label>
+      <input id="sections_counted" name="sections_counted" type="number" min="0" step="1" required value="<%= totais.sections_counted %>">
+    </div>
+    <div class="campo">
+      <label for="nominal_votes">Votos nominais (válidos)</label>
+      <input id="nominal_votes" name="nominal_votes" type="number" min="0" step="1" required value="<%= totais.nominal_votes %>">
+      <span class="dica">Base do cálculo dos percentuais.</span>
+    </div>
+    <div class="campo">
+      <label for="blank_votes">Votos brancos</label>
+      <input id="blank_votes" name="blank_votes" type="number" min="0" step="1" required value="<%= totais.blank_votes %>">
+    </div>
+    <div class="campo">
+      <label for="null_votes">Votos nulos</label>
+      <input id="null_votes" name="null_votes" type="number" min="0" step="1" required value="<%= totais.null_votes %>">
+    </div>
+    <div class="campo">
+      <label for="abstentions">Abstenções</label>
+      <input id="abstentions" name="abstentions" type="number" min="0" step="1" required value="<%= totais.abstentions %>">
+    </div>
+
+    <div class="acoes-form">
+      <button class="botao verde" type="submit">Salvar dados gerais</button>
+    </div>
+  </form>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var campoNominais = document.getElementById('nominal_votes');
+  var campoBrancos = document.getElementById('blank_votes');
+  var campoNulos = document.getElementById('null_votes');
+  var celulas = document.querySelectorAll('[data-pct]');
+  var exibeValidos = document.getElementById('total-validos');
+  var exibeTotal = document.getElementById('total-votos');
+  var exibeSoma = document.getElementById('total-candidatos');
+
+  var formato = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  var formatoInteiro = new Intl.NumberFormat('pt-BR');
+
+  function numero(campo) {
+    var valor = Number(String(campo && campo.value || '').replace(/\D/g, ''));
+    return Number.isFinite(valor) ? valor : 0;
+  }
+
+  function recalcular() {
+    var soma = 0;
+    celulas.forEach(function (celula) {
+      soma += Number(celula.getAttribute('data-votos')) || 0;
+    });
+
+    var nominais = numero(campoNominais);
+    var base = nominais > 0 ? nominais : soma;
+
+    celulas.forEach(function (celula) {
+      var votos = Number(celula.getAttribute('data-votos')) || 0;
+      celula.textContent = (base > 0 ? formato.format((votos / base) * 100) : '0,00') + '%';
+    });
+
+    if (exibeValidos) exibeValidos.textContent = formatoInteiro.format(base);
+    if (exibeSoma) exibeSoma.textContent = formatoInteiro.format(soma);
+    if (exibeTotal) {
+      exibeTotal.textContent = formatoInteiro.format(nominais + numero(campoBrancos) + numero(campoNulos));
+    }
+  }
+
+  [campoNominais, campoBrancos, campoNulos].forEach(function (campo) {
+    if (campo) campo.addEventListener('input', recalcular);
+  });
+})();
+</script>
+
+<%- include('./partials/fim') %>
