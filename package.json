@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node server.js",
     "pg:local": "node scripts/postgres-local.mjs",
-    "teste:rotas": "bash scripts/teste-rotas.sh"
+    "teste:rotas": "bash scripts/teste-rotas.sh",
+    "captura": "node --env-file-if-exists=.env scripts/captura-browserless.mjs"
   },
   "engines": {
     "node": "22.x"
@@ -22,6 +23,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.3",
     "@electric-sql/pglite-socket": "^0.3.3",
+    "playwright-core": "1.66.0",
     "wrangler": "^4.173.1"
   }
 }
