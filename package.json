@@ -1,0 +1,27 @@
+{
+  "name": "tribunal-eleitoral-brookhaven-2",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sistema de resultados eleitorais do Tribunal Eleitoral de Brookhaven 2",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "pg:local": "node scripts/postgres-local.mjs",
+    "teste:rotas": "bash scripts/teste-rotas.sh"
+  },
+  "engines": {
+    "node": "22.x"
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "ejs": "^3.1.10",
+    "express": "^4.21.2",
+    "multer": "^1.4.5-lts.1",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-socket": "^0.3.3",
+    "wrangler": "^4.173.1"
+  }
+}
