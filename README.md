@@ -145,7 +145,7 @@ o `playwright-core` só conecta no navegador da nuvem, pelo CDP.
 
 1. Crie uma conta em https://browserless.io/account e copie o token em **Manage API keys**.
 2. Coloque o token na variável de ambiente `BROWSERLESS_TOKEN` (ou no seu `.env`, que não vai para o Git).
-   O `.env.exemplo` já tem a variável vazia, esperando o valor.
+   O `.env.example` já tem a variável vazia, esperando o valor. Para usar um `.env`, copie: `cp .env.example .env`.
 
 ```bash
 # com o site rodando em http://localhost:3000
