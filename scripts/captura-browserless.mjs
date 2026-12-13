@@ -5,7 +5,7 @@
 //   BROWSERLESS_TOKEN=... npm run captura
 //   BROWSERLESS_TOKEN=... npm run captura -- https://example.com
 //
-// O token vem da variável de ambiente BROWSERLESS_TOKEN (veja .env.exemplo).
+// O token vem da variável de ambiente BROWSERLESS_TOKEN (veja .env.example; o npm run captura lê o .env se ele existir).
 import { chromium } from 'playwright-core';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
