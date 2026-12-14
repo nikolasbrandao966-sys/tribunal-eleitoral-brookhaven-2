@@ -1,0 +1,189 @@
+<%- include('./partials/topo') %>
+
+<div class="cartao">
+  <h2>Escolha a disputa</h2>
+  <form method="get" action="/admin/origens" class="filtros-apuracao">
+    <div class="campo">
+      <label for="eleicao">Eleição</label>
+      <select id="eleicao" name="eleicao">
+        <% eleicoes.forEach(function (e) { %>
+          <option value="<%= e.id %>" <%= e.id === eleicao.id ? 'selected' : '' %>><%= e.name %> <%= e.year %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div class="campo">
+      <label for="cargo">Cargo</label>
+      <select id="cargo" name="cargo">
+        <% cargos.forEach(function (c) { %>
+          <option value="<%= c.id %>" <%= c.id === cargo.id ? 'selected' : '' %>><%= c.name %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div class="campo">
+      <label for="regiao">Região</label>
+      <select id="regiao" name="regiao">
+        <% regioes.forEach(function (r) { %>
+          <option value="<%= r.id %>" <%= r.id === regiao.id ? 'selected' : '' %>><%= r.name %></option>
+        <% }); %>
+      </select>
+    </div>
+    <div class="campo">
+      <label for="turno">Turno</label>
+      <select id="turno" name="turno">
+        <option value="1" <%= turno === 1 ? 'selected' : '' %>>1º turno</option>
+        <option value="2" <%= turno === 2 ? 'selected' : '' %>>2º turno</option>
+      </select>
+    </div>
+    <div class="acoes-form">
+      <button class="botao verde" type="submit">Aplicar filtros</button>
+      <a class="botao neutro" href="/admin/votacao?eleicao=<%= eleicao.id %>&cargo=<%= cargo.id %>&regiao=<%= regiao.id %>&turno=<%= turno %>">Voltar para apuração</a>
+    </div>
+  </form>
+</div>
+
+<div class="cartao">
+  <h2>Votos por origem</h2>
+  <p style="margin: -6px 0 16px; font-size: 12.5px; color: #8A8A8A;">
+    <%= eleicao.name %> <%= eleicao.year %> · <%= cargo.name %> · <%= regiaoDados.name %> · <%= turno %>º turno.
+    Preencha quantos votos cada candidato recebeu em cada estado.
+  </p>
+
+  <% if (ambitoNacional) { %>
+    <p class="nota">
+      Este cargo vale para todo o país. As origens abaixo são os estados que somam o resultado do Brasil.
+    </p>
+  <% } %>
+
+  <p class="nota">
+    Ao salvar, o total de cada candidato passa a ser a soma dos estados. Campos vazios valem zero.
+    Se você mudar o total direto na apuração, a divisão por origem deste candidato é apagada.
+  </p>
+
+  <% if (!candidatos.length) { %>
+    <p class="vazio">
+      Nenhum candidato ativo nesta disputa.
+      <a href="/admin/candidatos">Cadastre um candidato</a> para lançar votos por origem.
+    </p>
+  <% } else if (!origens.length) { %>
+    <p class="vazio">
+      Cadastre os estados em <a href="/admin/regioes">Regiões</a> para lançar votos por origem.
+    </p>
+  <% } else { %>
+    <form method="post" action="/admin/origens" class="form-origens">
+      <input type="hidden" name="eleicao" value="<%= eleicao.id %>">
+      <input type="hidden" name="cargo" value="<%= cargo.id %>">
+      <input type="hidden" name="regiao" value="<%= regiao.id %>">
+      <input type="hidden" name="turno" value="<%= turno %>">
+
+      <div class="tabela-rolagem">
+        <table class="tabela-apuracao tabela-origens">
+          <thead>
+            <tr>
+              <th>Origem</th>
+              <% candidatos.forEach(function (c) { %>
+                <th class="num">
+                  <%= c.name %><br>
+                  <span style="font-weight: 400; text-transform: none; letter-spacing: 0;"><%= c.party_acronym %> - <%= c.number %></span>
+                </th>
+              <% }); %>
+              <th class="num">Total da linha</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% origens.forEach(function (r, indiceOrigem) { %>
+              <tr>
+                <td>
+                  <strong><%= r.name %></strong>
+                  <% if (r.uf) { %><span style="color: #8A8A8A; font-size: 11.5px;"> <%= r.uf %></span><% } %>
+                </td>
+                <% candidatos.forEach(function (c, indice) { %>
+                  <td class="num">
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      inputmode="numeric"
+                      name="v_<%= c.id %>_<%= r.id %>"
+                      value="<%= c.porOrigem[indice] || '' %>"
+                      placeholder="0"
+                      data-cand="<%= c.id %>"
+                      data-origem="<%= r.id %>"
+                      aria-label="Votos de <%= c.name %> em <%= r.name %>">
+                  </td>
+                <% }); %>
+                <td class="num"><strong data-total-origem><%= fmt(totaisPorOrigem[indiceOrigem]) %></strong></td>
+              </tr>
+            <% }); %>
+          </tbody>
+          <tfoot>
+            <tr>
+              <th>Total do candidato</th>
+              <% candidatos.forEach(function (c) { %>
+                <th class="num"><span data-total-cand="<%= c.id %>"><%= fmt(c.totalOrigem) %></span></th>
+              <% }); %>
+              <th class="num"><span data-total-geral><%= fmt(totaisPorOrigem.reduce(function (a, b) { return a + b; }, 0)) %></span></th>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div class="acoes-form">
+        <button class="botao verde" type="submit">Salvar votos por origem</button>
+      </div>
+    </form>
+
+    <script>
+      (function () {
+        'use strict';
+
+        var formato = new Intl.NumberFormat('pt-BR');
+        var campos = document.querySelectorAll('.tabela-origens input[data-cand]');
+        var totaisCand = document.querySelectorAll('[data-total-cand]');
+        var totaisLinha = document.querySelectorAll('[data-total-origem]');
+        var geral = document.querySelector('[data-total-geral]');
+
+        function numero(campo) {
+          var valor = Number(String(campo.value || '').replace(/\D/g, ''));
+          return Number.isFinite(valor) ? valor : 0;
+        }
+
+        function recalcular() {
+          var porCand = {};
+          var porLinha = {};
+          var total = 0;
+
+          campos.forEach(function (campo) {
+            var votos = numero(campo);
+            var cand = campo.getAttribute('data-cand');
+            var origem = campo.getAttribute('data-origem');
+            porCand[cand] = (porCand[cand] || 0) + votos;
+            porLinha[origem] = (porLinha[origem] || 0) + votos;
+            total += votos;
+          });
+
+          totaisCand.forEach(function (alvo) {
+            alvo.textContent = formato.format(porCand[alvo.getAttribute('data-total-cand')] || 0);
+          });
+          totaisLinha.forEach(function (alvo) {
+            var linha = alvo.closest('tr');
+            var soma = 0;
+            if (linha) {
+              linha.querySelectorAll('input[data-cand]').forEach(function (campo) {
+                soma += numero(campo);
+              });
+            }
+            alvo.textContent = formato.format(soma);
+          });
+          if (geral) geral.textContent = formato.format(total);
+        }
+
+        campos.forEach(function (campo) {
+          campo.addEventListener('input', recalcular);
+        });
+        recalcular();
+      })();
+    </script>
+  <% } %>
+</div>
+
+<%- include('./partials/fim') %>
