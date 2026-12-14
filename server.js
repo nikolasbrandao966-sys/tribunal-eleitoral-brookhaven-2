@@ -125,18 +125,43 @@ async function resolverDisputa(query) {
   const cargo = cargos.find((c) => c.id === Number(query.cargo)) || cargos[0];
   if (!cargo || !regiao) return null;
 
+  // Região do país inteiro: os cargos nacionais (ex.: Presidente) ficam nela.
+  const regiaoNacional =
+    regioes.find((r) => String(r.uf || '').toUpperCase() === 'BR') ||
+    regioes.find((r) => /^brasil$/i.test(r.name)) ||
+    null;
+
   const turnoPedido = Number(query.turno);
   const temSegundo = (await q.contarCandidatos(eleicao.id, cargo.id, regiao.id, 2)) > 0;
   const turno = turnoPedido === 1 || turnoPedido === 2 ? turnoPedido : temSegundo ? 2 : 1;
 
-  return { eleicoes, cargos, regioes, eleicao, regiao, cargo, turno };
+  return { eleicoes, cargos, regioes, eleicao, regiao, regiaoNacional, cargo, turno };
 }
 
 async function montarResultado(disputa) {
   const { eleicao, cargo, regiao, turno } = disputa;
-  const totais =
+  let regiaoDados = regiao;
+  let totais =
     (await q.resultado(eleicao.id, cargo.id, regiao.id, turno)) || { ...TOTAIS_ZERADOS };
-  const candidatos = await q.candidatosDaDisputa(eleicao.id, cargo.id, regiao.id, turno);
+  let candidatos = await q.candidatosDaDisputa(eleicao.id, cargo.id, regiao.id, turno);
+
+  // Cargo nacional (ex.: Presidente): o estado escolhido não tem candidatos próprios,
+  // então mostra o resultado do Brasil em vez de uma tela vazia.
+  const nacional = disputa.regiaoNacional;
+  if (!candidatos.length && nacional && nacional.id !== regiao.id) {
+    const candidatosNacionais = await q.candidatosDaDisputa(
+      eleicao.id,
+      cargo.id,
+      nacional.id,
+      turno
+    );
+    if (candidatosNacionais.length) {
+      candidatos = candidatosNacionais;
+      regiaoDados = nacional;
+      totais = (await q.resultado(eleicao.id, cargo.id, nacional.id, turno)) || { ...TOTAIS_ZERADOS };
+    }
+  }
+
   const somaCandidatos = candidatos.reduce((soma, c) => soma + Number(c.votes || 0), 0);
   const votosValidos =
     Number(totais.nominal_votes) > 0 ? Number(totais.nominal_votes) : somaCandidatos;
@@ -154,7 +179,9 @@ async function montarResultado(disputa) {
     votosValidos,
     somaCandidatos,
     totalVotos,
-    vagas: cargo.seats
+    vagas: cargo.seats,
+    regiaoDados,
+    ambitoNacional: regiaoDados.id !== regiao.id
   };
 }
 
