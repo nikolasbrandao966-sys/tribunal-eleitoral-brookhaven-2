@@ -74,11 +74,17 @@
       </select>
     </form>
 
+    <% if (ambitoNacional) { %>
+      <p class="nota">
+        Exibindo o resultado nacional do Brasil para <%= cargo.name %>. Este cargo vale para todo o país, então os números são os mesmos em qualquer estado.
+      </p>
+    <% } %>
+
     <div class="grade">
       <aside class="lateral">
         <section class="cartao" aria-labelledby="titulo-dados-gerais">
           <h2 id="titulo-dados-gerais">Dados Gerais</h2>
-          <p class="atualizacao">Última atualização <%= dataHora(totais.updated_at) %> (Horário local)</p>
+          <p class="atualizacao">Local: <%= regiaoDados.name %></p>
 
           <div class="linha-dado">
             <span>Número de vagas</span>
