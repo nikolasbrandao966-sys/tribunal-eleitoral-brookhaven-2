@@ -178,29 +178,52 @@ async function montarResultado(disputa) {
   const comVotos = somaCandidatos > 0;
   const vagasEmDisputa = Math.max(1, Number(cargo.seats) || 1);
   const precisaMaioria = turno === 1 && vagasEmDisputa === 1;
+  const situacoesValidas = ['auto', 'eleito', 'nao_eleito', 'segundo_turno'];
+
+  // O que foi escolhido na apuração vale para todos os cálculos abaixo.
+  const escolhas = new Map(candidatosComPct.map((c) => [c.id, String(c.situacao_manual || 'auto')]));
+  const eleitosManuais = [...escolhas.values()].filter((s) => s === 'eleito').length;
+  const vagasLivres = Math.max(0, vagasEmDisputa - eleitosManuais);
   const eleitos = new Set();
   const segundoTurno = new Set();
+  const automaticos = ordenados.filter((c) => escolhas.get(c.id) === 'auto');
 
-  if (comVotos && !precisaMaioria) {
+  if (comVotos && vagasLivres > 0 && !precisaMaioria) {
     // 2º turno ou cargo com várias vagas: os mais votados ficam eleitos.
-    ordenados.slice(0, vagasEmDisputa).forEach((c) => eleitos.add(c.id));
-  } else if (comVotos && precisaMaioria && calcularPct(ordenados[0].votes, votosValidos) > 50) {
+    automaticos.slice(0, vagasLivres).forEach((c) => eleitos.add(c.id));
+  } else if (
+    comVotos &&
+    vagasLivres > 0 &&
+    precisaMaioria &&
+    automaticos.length > 0 &&
+    ordenados[0] === automaticos[0] &&
+    calcularPct(ordenados[0].votes, votosValidos) > 50
+  ) {
     // 1º turno de cargo único: só fica eleito quem passa de 50% dos votos válidos.
     eleitos.add(ordenados[0].id);
-  } else if (comVotos && precisaMaioria && ordenados.length > 1) {
-    ordenados.slice(0, 2).forEach((c) => segundoTurno.add(c.id));
+  } else if (comVotos && vagasLivres > 0 && precisaMaioria && automaticos.length > 1) {
+    automaticos.slice(0, 2).forEach((c) => segundoTurno.add(c.id));
   }
 
-  const candidatosComSituacao = candidatosComPct.map((c) => ({
-    ...c,
-    situacao: eleitos.has(c.id)
-      ? 'eleito'
-      : segundoTurno.has(c.id)
-        ? 'segundo_turno'
-        : comVotos
-          ? 'nao_eleito'
-          : null
-  }));
+  const candidatosComSituacao = candidatosComPct.map((c) => {
+    const manual = escolhas.get(c.id);
+
+    // A escolha feita na apuração manda. "auto" segue a regra dos votos.
+    if (situacoesValidas.includes(manual) && manual !== 'auto') {
+      return { ...c, situacao: manual };
+    }
+
+    return {
+      ...c,
+      situacao: eleitos.has(c.id)
+        ? 'eleito'
+        : segundoTurno.has(c.id)
+          ? 'segundo_turno'
+          : comVotos
+            ? 'nao_eleito'
+            : null
+    };
+  });
 
   return {
     totais,
@@ -959,6 +982,28 @@ app.post(
     });
 
     res.redirect(`${volta}&ok=Dados gerais da votação atualizados.`);
+  })
+);
+
+// Situação definida na mão, para quando a apuração ainda está em andamento.
+app.post(
+  '/admin/votacao/candidato/:id/situacao',
+  proteger,
+  A(async (req, res) => {
+    const id = Number(req.params.id);
+    const candidato = await q.candidato(id);
+    if (!candidato) return res.redirect('/admin/votacao?erro=Candidato não encontrado.');
+
+    const volta = `/admin/votacao?eleicao=${candidato.election_id}&cargo=${candidato.position_id}&regiao=${candidato.region_id}&turno=${candidato.turn}`;
+    const situacao = texto(req.body.situacao);
+    const validas = ['auto', 'eleito', 'nao_eleito', 'segundo_turno'];
+
+    if (!validas.includes(situacao)) {
+      return res.redirect(`${volta}&erro=Situação inválida.`);
+    }
+
+    await q.gravarSituacaoCandidato(id, situacao);
+    res.redirect(`${volta}&ok=Situação de ${candidato.name} atualizada.`);
   })
 );
 
