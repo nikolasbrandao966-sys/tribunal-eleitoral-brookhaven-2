@@ -38,6 +38,9 @@ export const consultas = camada
       votosPorDisputa: async () => 0,
       votosCandidato: async () => 0,
       gravarVotos: nada,
+      origensPorCandidatos: lista,
+      gravarOrigem: nada,
+      excluirOrigens: nada,
       gravarResultado: nada,
       resumo: async () => ({ eleicoes: 0, cargos: 0, regioes: 0, candidatos: 0, votos: 0 })
     };

@@ -71,6 +71,14 @@ db.exec(`
     candidate_id INTEGER NOT NULL UNIQUE REFERENCES candidates(id) ON DELETE CASCADE,
     votes INTEGER NOT NULL DEFAULT 0
   );
+
+  CREATE TABLE IF NOT EXISTS vote_origins (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    candidate_id INTEGER NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+    region_id INTEGER NOT NULL REFERENCES regions(id) ON DELETE CASCADE,
+    votes INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (candidate_id, region_id)
+  );
 `);
 
 // ---------- Seed na primeira execução ----------
@@ -276,6 +284,32 @@ export const consultas = {
          ON CONFLICT(candidate_id) DO UPDATE SET votes = excluded.votes`
       )
       .run(id, votos),
+  origensPorCandidatos: (ids) => {
+    const lista = (ids || []).map(Number).filter((id) => Number.isInteger(id) && id > 0);
+    if (!lista.length) return [];
+    const marcas = lista.map(() => '?').join(', ');
+    return db
+      .prepare(
+        `SELECT candidate_id, region_id, votes FROM vote_origins
+         WHERE candidate_id IN (${marcas}) AND votes > 0`
+      )
+      .all(...lista);
+  },
+  gravarOrigem: (candidatoId, regiaoId, votos) => {
+    if (Number(votos) > 0) {
+      return db
+        .prepare(
+          `INSERT INTO vote_origins (candidate_id, region_id, votes) VALUES (?, ?, ?)
+           ON CONFLICT(candidate_id, region_id) DO UPDATE SET votes = excluded.votes`
+        )
+        .run(candidatoId, regiaoId, votos);
+    }
+    return db
+      .prepare('DELETE FROM vote_origins WHERE candidate_id = ? AND region_id = ?')
+      .run(candidatoId, regiaoId);
+  },
+  excluirOrigens: (candidatoId) =>
+    db.prepare('DELETE FROM vote_origins WHERE candidate_id = ?').run(candidatoId),
   gravarResultado: (dados) =>
     db
       .prepare(
