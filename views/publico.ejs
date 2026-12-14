@@ -187,8 +187,12 @@
                 <p class="cand-partido"><%= c.party_acronym %> - <%= c.number %></p>
                 <h3 class="cand-nome"><%= c.name %></h3>
 
-                <% if (c.second_turn) { %>
-                  <span class="selo-turno">2º Turno</span>
+                <% if (c.situacao === 'eleito') { %>
+                  <span class="selo-eleito">Eleito</span>
+                <% } else if (c.situacao === 'segundo_turno') { %>
+                  <span class="selo-segundo">2º turno</span>
+                <% } else if (c.situacao === 'nao_eleito') { %>
+                  <span class="selo-nao-eleito">Não eleito</span>
                 <% } else if (c.turn === 2) { %>
                   <span class="selo-turno">2º Turno</span>
                 <% } else { %>
