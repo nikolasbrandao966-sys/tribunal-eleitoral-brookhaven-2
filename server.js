@@ -852,6 +852,7 @@ app.post(
         return res.redirect(`${volta}&erro=Informe uma quantidade de votos válida para somar.`);
       }
       await q.gravarVotos(id, atual + quantidade);
+      await q.excluirOrigens(id);
       return res.redirect(
         `${volta}&ok=${encodeURIComponent(`Somados ${formatarNumero(quantidade)} votos a ${candidato.name}.`)}`
       );
@@ -865,6 +866,7 @@ app.post(
     }
 
     await q.gravarVotos(id, votos);
+    await q.excluirOrigens(id);
     res.redirect(`${volta}&ok=Votos atualizados.`);
   })
 );
@@ -928,6 +930,111 @@ app.post(
     });
 
     res.redirect(`${volta}&ok=Dados gerais da votação atualizados.`);
+  })
+);
+
+// ---------- Votos por origem (estados) ----------
+
+// Origens possíveis: todas as regiões, menos a região nacional "Brasil".
+function origensDaDisputa(disputa) {
+  const nacional = disputa.regiaoNacional;
+  return disputa.regioes.filter((r) => !nacional || r.id !== nacional.id);
+}
+
+async function dadosOrigens(disputa) {
+  const resultado = await montarResultado(disputa);
+  const origens = origensDaDisputa(disputa);
+  const ids = resultado.candidatos.map((c) => c.id);
+  const linhas = ids.length ? await q.origensPorCandidatos(ids) : [];
+
+  const mapa = new Map(linhas.map((l) => [`${l.candidate_id}:${l.region_id}`, Number(l.votes) || 0]));
+  const candidatos = resultado.candidatos.map((c) => ({
+    ...c,
+    porOrigem: origens.map((r) => mapa.get(`${c.id}:${r.id}`) || 0),
+    totalOrigem: origens.reduce((soma, r) => soma + (mapa.get(`${c.id}:${r.id}`) || 0), 0)
+  }));
+  const totaisPorOrigem = origens.map((r, indice) =>
+    candidatos.reduce((soma, c) => soma + Number(c.porOrigem[indice] || 0), 0)
+  );
+
+  return { ...resultado, candidatos, origens, totaisPorOrigem };
+}
+
+app.get(
+  '/admin/origens',
+  proteger,
+  A(async (req, res) => {
+    const disputa = await resolverDisputa(req.query);
+    if (!disputa) {
+      return res.status(200).send('Cadastre uma eleição, um cargo e uma região antes de lançar votos.');
+    }
+
+    const dados = await dadosOrigens(disputa);
+
+    res.render('admin/origens', {
+      ...dadosAdmin(req, 'Votos por origem', 'origens'),
+      ...disputa,
+      ...dados,
+      filtros: {
+        eleicao: disputa.eleicao.id,
+        cargo: disputa.cargo.id,
+        regiao: disputa.regiao.id,
+        turno: disputa.turno
+      }
+    });
+  })
+);
+
+app.post(
+  '/admin/origens',
+  proteger,
+  A(async (req, res) => {
+    const disputa = await resolverDisputa(req.body);
+    if (!disputa) {
+      return res.redirect('/admin/origens?erro=Seleção de eleição, cargo ou região inválida.');
+    }
+
+    const { eleicao, cargo, regiao, turno } = disputa;
+    const volta = `/admin/origens?eleicao=${eleicao.id}&cargo=${cargo.id}&regiao=${regiao.id}&turno=${turno}`;
+    const origens = origensDaDisputa(disputa);
+    if (!origens.length) {
+      return res.redirect(`${volta}&erro=Cadastre pelo menos um estado em Regiões para lançar votos por origem.`);
+    }
+
+    const dados = await dadosOrigens(disputa);
+    if (!dados.candidatos.length) {
+      return res.redirect(`${volta}&erro=Nenhum candidato ativo nesta disputa.`);
+    }
+
+    const erros = [];
+    const gravacoes = dados.candidatos.map((c) => {
+      let total = 0;
+      const valores = origens.map((r) => {
+        const bruto = String(req.body[`v_${c.id}_${r.id}`] ?? '').trim();
+        if (!bruto) return { regiaoId: r.id, votos: 0 };
+        const votos = inteiro(bruto, { min: 0 });
+        if (votos === null) {
+          erros.push(`Informe um número inteiro de votos para ${c.name} em ${r.name}.`);
+          return { regiaoId: r.id, votos: 0 };
+        }
+        total += votos;
+        return { regiaoId: r.id, votos };
+      });
+      return { candidato: c, valores, total };
+    });
+
+    if (erros.length) {
+      return res.redirect(`${volta}&erro=${encodeURIComponent(erros.join(' '))}`);
+    }
+
+    for (const g of gravacoes) {
+      for (const v of g.valores) {
+        await q.gravarOrigem(g.candidato.id, v.regiaoId, v.votos);
+      }
+      await q.gravarVotos(g.candidato.id, g.total);
+    }
+
+    res.redirect(`${volta}&ok=Votos por origem salvos. O total de cada candidato é a soma dos estados.`);
   })
 );
 
