@@ -41,6 +41,7 @@ export const consultas = camada
       origensPorCandidatos: lista,
       gravarOrigem: nada,
       excluirOrigens: nada,
+      gravarSituacaoCandidato: nada,
       gravarResultado: nada,
       resumo: async () => ({ eleicoes: 0, cargos: 0, regioes: 0, candidatos: 0, votos: 0 })
     };
