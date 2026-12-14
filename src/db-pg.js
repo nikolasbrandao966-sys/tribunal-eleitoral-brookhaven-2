@@ -89,6 +89,14 @@ const SCHEMA = `
     candidate_id integer NOT NULL UNIQUE REFERENCES candidates(id) ON DELETE CASCADE,
     votes bigint NOT NULL DEFAULT 0
   );
+
+  CREATE TABLE IF NOT EXISTS vote_origins (
+    id serial PRIMARY KEY,
+    candidate_id integer NOT NULL REFERENCES candidates(id) ON DELETE CASCADE,
+    region_id integer NOT NULL REFERENCES regions(id) ON DELETE CASCADE,
+    votes bigint NOT NULL DEFAULT 0,
+    UNIQUE (candidate_id, region_id)
+  );
 `;
 
 async function semear() {
@@ -289,6 +297,32 @@ export const consultas = {
        ON CONFLICT (candidate_id) DO UPDATE SET votes = excluded.votes`,
       [id, votos]
     ),
+  origensPorCandidatos: async (ids) => {
+    const lista = (ids || []).map(Number).filter((id) => Number.isInteger(id) && id > 0);
+    if (!lista.length) return [];
+    return (
+      await pool.query(
+        `SELECT candidate_id, region_id, votes FROM vote_origins
+         WHERE candidate_id = ANY($1::int[]) AND votes > 0`,
+        [lista]
+      )
+    ).rows;
+  },
+  gravarOrigem: async (candidatoId, regiaoId, votos) => {
+    if (Number(votos) > 0) {
+      return pool.query(
+        `INSERT INTO vote_origins (candidate_id, region_id, votes) VALUES ($1, $2, $3)
+         ON CONFLICT (candidate_id, region_id) DO UPDATE SET votes = excluded.votes`,
+        [candidatoId, regiaoId, votos]
+      );
+    }
+    return pool.query('DELETE FROM vote_origins WHERE candidate_id = $1 AND region_id = $2', [
+      candidatoId,
+      regiaoId
+    ]);
+  },
+  excluirOrigens: async (candidatoId) =>
+    pool.query('DELETE FROM vote_origins WHERE candidate_id = $1', [candidatoId]),
   gravarResultado: async (dados) =>
     pool.query(
       `INSERT INTO results
