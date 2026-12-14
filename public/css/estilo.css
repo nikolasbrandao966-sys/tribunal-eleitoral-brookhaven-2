@@ -570,6 +570,27 @@ img { display: block; max-width: 100%; }
   font-weight: 700;
 }
 
+.selo-eleito {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--oliva);
+  color: #FFFFFF;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.selo-nao-eleito,
+.selo-segundo {
+  display: inline-block;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: #EDEDED;
+  color: #5A5A5A;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
 .aviso-vazio {
   background: var(--branco);
   border: 1px dashed #D8D8D8;
