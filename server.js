@@ -173,9 +173,38 @@ async function montarResultado(disputa) {
     pct: calcularPct(c.votes, votosValidos)
   }));
 
+  // Situação de cada candidato: eleito, não eleito ou disputa de 2º turno.
+  const ordenados = [...candidatosComPct].sort((a, b) => Number(b.votes) - Number(a.votes));
+  const comVotos = somaCandidatos > 0;
+  const vagasEmDisputa = Math.max(1, Number(cargo.seats) || 1);
+  const precisaMaioria = turno === 1 && vagasEmDisputa === 1;
+  const eleitos = new Set();
+  const segundoTurno = new Set();
+
+  if (comVotos && !precisaMaioria) {
+    // 2º turno ou cargo com várias vagas: os mais votados ficam eleitos.
+    ordenados.slice(0, vagasEmDisputa).forEach((c) => eleitos.add(c.id));
+  } else if (comVotos && precisaMaioria && calcularPct(ordenados[0].votes, votosValidos) > 50) {
+    // 1º turno de cargo único: só fica eleito quem passa de 50% dos votos válidos.
+    eleitos.add(ordenados[0].id);
+  } else if (comVotos && precisaMaioria && ordenados.length > 1) {
+    ordenados.slice(0, 2).forEach((c) => segundoTurno.add(c.id));
+  }
+
+  const candidatosComSituacao = candidatosComPct.map((c) => ({
+    ...c,
+    situacao: eleitos.has(c.id)
+      ? 'eleito'
+      : segundoTurno.has(c.id)
+        ? 'segundo_turno'
+        : comVotos
+          ? 'nao_eleito'
+          : null
+  }));
+
   return {
     totais,
-    candidatos: candidatosComPct,
+    candidatos: candidatosComSituacao,
     votosValidos,
     somaCandidatos,
     totalVotos,
