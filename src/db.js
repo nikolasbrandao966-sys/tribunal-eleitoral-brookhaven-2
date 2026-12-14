@@ -47,6 +47,7 @@ db.exec(`
     turn INTEGER NOT NULL DEFAULT 1 CHECK (turn IN (1, 2)),
     second_turn INTEGER NOT NULL DEFAULT 0,
     active INTEGER NOT NULL DEFAULT 1,
+    situacao_manual TEXT NOT NULL DEFAULT 'auto',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 
@@ -80,6 +81,12 @@ db.exec(`
     UNIQUE (candidate_id, region_id)
   );
 `);
+
+// Bancos antigos não têm a coluna: adiciona sem perder dados.
+const colunasCandidatos = db.prepare('PRAGMA table_info(candidates)').all().map((c) => c.name);
+if (!colunasCandidatos.includes('situacao_manual')) {
+  db.exec("ALTER TABLE candidates ADD COLUMN situacao_manual TEXT NOT NULL DEFAULT 'auto'");
+}
 
 // ---------- Seed na primeira execução ----------
 
@@ -310,6 +317,8 @@ export const consultas = {
   },
   excluirOrigens: (candidatoId) =>
     db.prepare('DELETE FROM vote_origins WHERE candidate_id = ?').run(candidatoId),
+  gravarSituacaoCandidato: (id, situacao) =>
+    db.prepare('UPDATE candidates SET situacao_manual = ? WHERE id = ?').run(situacao, id),
   gravarResultado: (dados) =>
     db
       .prepare(
