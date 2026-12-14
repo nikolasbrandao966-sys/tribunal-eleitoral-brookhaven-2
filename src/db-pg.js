@@ -65,6 +65,7 @@ const SCHEMA = `
     turn integer NOT NULL DEFAULT 1 CHECK (turn IN (1, 2)),
     second_turn integer NOT NULL DEFAULT 0,
     active integer NOT NULL DEFAULT 1,
+    situacao_manual text NOT NULL DEFAULT 'auto',
     created_at timestamptz NOT NULL DEFAULT now()
   );
 
@@ -97,6 +98,8 @@ const SCHEMA = `
     votes bigint NOT NULL DEFAULT 0,
     UNIQUE (candidate_id, region_id)
   );
+
+  ALTER TABLE candidates ADD COLUMN IF NOT EXISTS situacao_manual text NOT NULL DEFAULT 'auto';
 `;
 
 async function semear() {
@@ -323,6 +326,8 @@ export const consultas = {
   },
   excluirOrigens: async (candidatoId) =>
     pool.query('DELETE FROM vote_origins WHERE candidate_id = $1', [candidatoId]),
+  gravarSituacaoCandidato: async (id, situacao) =>
+    pool.query('UPDATE candidates SET situacao_manual = $1 WHERE id = $2', [situacao, id]),
   gravarResultado: async (dados) =>
     pool.query(
       `INSERT INTO results
