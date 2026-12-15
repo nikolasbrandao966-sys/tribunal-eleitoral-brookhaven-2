@@ -49,8 +49,8 @@
   </div>
 
   <p style="margin: -4px 0 14px; font-size: 12.5px; color: #8A8A8A;">
-    Situação: <strong>Automático</strong> usa a regra dos votos (mais votado ou mais de 50%).
-    Escolha <strong>Eleito</strong>, <strong>Não eleito</strong> ou <strong>2º turno</strong> para definir na mão durante a apuração.
+    Situação: escolha <strong>Eleito</strong>, <strong>Não eleito</strong> ou <strong>2º turno</strong> para definir na mão.
+    Enquanto estiver <strong>Não definido</strong>, o candidato não mostra selo no site.
   </p>
 
   <% if (!candidatos.length) { %>
@@ -99,7 +99,7 @@
               <td>
                 <form method="post" action="/admin/votacao/candidato/<%= c.id %>/situacao" class="somar">
                   <select name="situacao" aria-label="Situação de <%= c.name %>" style="padding: 7px 8px; border: 1px solid #E2E2E2; border-radius: 6px; font: inherit; font-size: 12.5px;">
-                    <option value="auto" <%= (c.situacao_manual || 'auto') === 'auto' ? 'selected' : '' %>>Automático</option>
+                    <option value="nao_definido" <%= (c.situacao_manual || 'nao_definido') === 'nao_definido' ? 'selected' : '' %>>Não definido</option>
                     <option value="eleito" <%= c.situacao_manual === 'eleito' ? 'selected' : '' %>>Eleito</option>
                     <option value="nao_eleito" <%= c.situacao_manual === 'nao_eleito' ? 'selected' : '' %>>Não eleito</option>
                     <option value="segundo_turno" <%= c.situacao_manual === 'segundo_turno' ? 'selected' : '' %>>2º turno</option>
