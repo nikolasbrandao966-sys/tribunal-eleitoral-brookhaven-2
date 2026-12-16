@@ -49,7 +49,7 @@
   </div>
 
   <p style="margin: -4px 0 14px; font-size: 12.5px; color: #8A8A8A;">
-    Situação: escolha <strong>Eleito</strong>, <strong>Não eleito</strong> ou <strong>2º turno</strong> para definir na mão.
+    Situação: escolha <strong>Eleito</strong>, <strong>Não eleito</strong>, <strong>2º turno</strong>, <strong>Anulado</strong> ou <strong>Sub Judice</strong> para definir na mão.
     Enquanto estiver <strong>Não definido</strong>, o candidato não mostra selo no site.
   </p>
 
@@ -103,6 +103,8 @@
                     <option value="eleito" <%= c.situacao_manual === 'eleito' ? 'selected' : '' %>>Eleito</option>
                     <option value="nao_eleito" <%= c.situacao_manual === 'nao_eleito' ? 'selected' : '' %>>Não eleito</option>
                     <option value="segundo_turno" <%= c.situacao_manual === 'segundo_turno' ? 'selected' : '' %>>2º turno</option>
+                    <option value="anulado" <%= c.situacao_manual === 'anulado' ? 'selected' : '' %>>Anulado</option>
+                    <option value="sub_judice" <%= c.situacao_manual === 'sub_judice' ? 'selected' : '' %>>Sub Judice</option>
                   </select>
                   <button class="botao pequeno" type="submit">Salvar</button>
                 </form>

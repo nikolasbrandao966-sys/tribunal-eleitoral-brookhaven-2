@@ -591,6 +591,28 @@ img { display: block; max-width: 100%; }
   font-weight: 700;
 }
 
+.selo-anulado {
+  display: inline-block;
+  padding: 5px 16px;
+  border-radius: 999px;
+  background: #F2505A;
+  color: #FFFFFF;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+}
+
+.selo-sub-judice {
+  display: inline-block;
+  padding: 5px 16px;
+  border-radius: 999px;
+  background: #4A6FA5;
+  color: #FFFFFF;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+}
+
 .aviso-vazio {
   background: var(--branco);
   border: 1px dashed #D8D8D8;
