@@ -174,7 +174,7 @@ async function montarResultado(disputa) {
   }));
 
   // Situação de cada candidato: definida na mão na apuração. Sem escolha, não tem selo.
-  const situacoesValidas = ['eleito', 'nao_eleito', 'segundo_turno'];
+  const situacoesValidas = ['eleito', 'nao_eleito', 'segundo_turno', 'anulado', 'sub_judice'];
 
   const candidatosComSituacao = candidatosComPct.map((c) => {
     const manual = String(c.situacao_manual || '');
@@ -952,7 +952,7 @@ app.post(
 
     const volta = `/admin/votacao?eleicao=${candidato.election_id}&cargo=${candidato.position_id}&regiao=${candidato.region_id}&turno=${candidato.turn}`;
     const situacao = texto(req.body.situacao);
-    const validas = ['nao_definido', 'eleito', 'nao_eleito', 'segundo_turno'];
+    const validas = ['nao_definido', 'eleito', 'nao_eleito', 'segundo_turno', 'anulado', 'sub_judice'];
 
     if (!validas.includes(situacao)) {
       return res.redirect(`${volta}&erro=Situação inválida.`);
